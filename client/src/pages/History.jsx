@@ -23,6 +23,14 @@ import { Card } from "../components/ui/Card";
 import { getHistory, updateHistoryItem, deleteHistoryItem } from "../lib/api";
 import { cn } from "../lib/utils";
 
+const escapeHtml = (value) =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+
 export default function History() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -151,10 +159,10 @@ export default function History() {
               (item) => `
             <div class="item">
               <div class="title-row">
-                <div>${item.reviewTitle || item.fileName || "Untitled Review"} <span class="lang">(${item.language})</span></div>
+                <div>${escapeHtml(item.reviewTitle || item.fileName || "Untitled Review")} <span class="lang">(${escapeHtml(item.language)})</span></div>
                 <div class="score">Score: ${item.feedback?.codeQualityScore ?? 0}/10</div>
               </div>
-              <div class="summary"><strong>AI Feedback Summary:</strong> ${item.feedback?.summary || "No summary available"}</div>
+              <div class="summary"><strong>AI Feedback Summary:</strong> ${escapeHtml(item.feedback?.summary || "No summary available")}</div>
               ${
                 item.originalCode
                   ? `<div class="code">${item.originalCode

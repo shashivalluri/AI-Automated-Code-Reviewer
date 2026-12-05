@@ -70,13 +70,13 @@ export default function Auth() {
 
     switch (score) {
       case 1:
-        return { score: 1, label: "Weak ⚠️", color: "bg-rose-500", text: "text-rose-500" };
+        return { score: 1, label: "Weak", color: "bg-rose-500", text: "text-rose-500" };
       case 2:
-        return { score: 2, label: "Fair ⚡", color: "bg-amber-500", text: "text-amber-500" };
+        return { score: 2, label: "Fair", color: "bg-amber-500", text: "text-amber-500" };
       case 3:
-        return { score: 3, label: "Good 👍", color: "bg-primary", text: "text-primary" };
+        return { score: 3, label: "Good", color: "bg-primary", text: "text-primary" };
       case 4:
-        return { score: 4, label: "Strong 🚀", color: "bg-emerald-500", text: "text-emerald-500" };
+        return { score: 4, label: "Strong", color: "bg-emerald-500", text: "text-emerald-500" };
       default:
         return { score: 0, label: "", color: "bg-muted", text: "text-muted-foreground" };
     }
@@ -95,7 +95,7 @@ export default function Auth() {
           return;
         }
         await api.post("/auth/forgot", { email: form.email });
-        toast.success("If that account exists, a reset link was sent to your email! 📬");
+        toast.success("If that account exists, a reset link was sent to your email.");
         setMode("login");
       } else if (mode === "reset") {
         if (!form.password) {
@@ -111,7 +111,7 @@ export default function Auth() {
           email: resetEmail || form.email,
           password: form.password
         });
-        toast.success("Password has been reset successfully! Please sign in. 🔑");
+        toast.success("Password has been reset successfully. Please sign in.");
         setMode("login");
         navigate("/login");
       } else {
@@ -121,7 +121,7 @@ export default function Auth() {
           return;
         }
         await authenticate(mode, form);
-        toast.success(mode === "register" ? "Account created successfully! 🎉" : "Welcome back! 👋");
+        toast.success(mode === "register" ? "Account created successfully." : "Welcome back.");
         navigate(location.state?.from || "/dashboard", { replace: true });
       }
     } catch (error) {

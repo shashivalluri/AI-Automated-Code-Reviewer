@@ -20,6 +20,7 @@ export default function App() {
           <Route path="/history" element={<History />} />
           <Route path="/history/:id" element={<Results />} />
         </Route>
+        <Route path="*" element={<Landing />} />
       </Route>
     </Routes>
   );

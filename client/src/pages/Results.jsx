@@ -74,13 +74,25 @@ export default function Results() {
   }, [feedback, review]);
 
   const copyImproved = async () => {
-    await navigator.clipboard.writeText(feedback?.improvedCode || "");
-    toast.success("Improved code copied");
+    if (!feedback?.improvedCode) {
+      toast.error("No improved code is available for this review.");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(feedback.improvedCode);
+      toast.success("Improved code copied");
+    } catch {
+      toast.error("Could not access the clipboard");
+    }
   };
 
   const copyReport = async () => {
-    await navigator.clipboard.writeText(reportText);
-    toast.success("AI review report copied");
+    try {
+      await navigator.clipboard.writeText(reportText);
+      toast.success("AI review report copied");
+    } catch {
+      toast.error("Could not access the clipboard");
+    }
   };
 
   const downloadPdf = async () => {

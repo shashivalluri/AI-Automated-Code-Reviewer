@@ -4,4 +4,6 @@ server/node_modules
 client/dist
 .env
 server/.env
+**/.env.*
+!**/.env.example
 npm-debug.log*

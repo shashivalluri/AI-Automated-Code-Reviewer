@@ -4,19 +4,48 @@ A full-stack AI-powered web app for reviewing pasted or uploaded code. It provid
 
 ## Stack
 
-- Client: React, Vite, Tailwind CSS, Framer Motion, React Router, Axios, Monaco Editor, ShadCN-style UI primitives
-- Server: Node.js, Express.js, LangChain, MongoDB Atlas
-- AI: OpenAI-compatible chat API
+- **Client**: React, Vite, Tailwind CSS, Framer Motion, React Router, Axios, Monaco Editor, ShadCN-style UI primitives
+- **Server**: Python 3.12, Flask, LangChain, PyMongo, MongoDB Atlas
+- **AI**: OpenAI-compatible chat API (or native Gemini REST API)
+
+---
+
+## Prerequisites
+
+- **Python 3.12+** (for the backend)
+- **Node.js 18+** and **npm** (for the React frontend only)
+- A **MongoDB Atlas** cluster URI (optional — falls back to in-memory if not set)
+- An **OpenAI** or **Google Gemini** API key
+
+---
 
 ## Setup
 
-1. Install dependencies:
+### 1. Install Python dependencies
 
 ```bash
-npm run install:all
+cd server
+pip install -r requirements.txt
+cd ..
 ```
 
-2. Configure server environment:
+> **Tip:** Use a virtual environment:
+> ```bash
+> cd server
+> python -m venv .venv
+> .venv\Scripts\activate   # Windows
+> # source .venv/bin/activate  # macOS/Linux
+> pip install -r requirements.txt
+> cd ..
+> ```
+
+### 2. Install frontend dependencies
+
+```bash
+npm install --prefix client
+```
+
+### 3. Configure server environment
 
 ```bash
 cp server/.env.example server/.env
@@ -28,19 +57,33 @@ PowerShell:
 Copy-Item server/.env.example server/.env
 ```
 
-Set `OPENAI_API_KEY`, `MONGODB_URI`, and optionally `OPENAI_BASE_URL` for an OpenAI-compatible provider.
+Edit `server/.env` and set:
 
-For Gemini through Google's OpenAI-compatible endpoint:
+| Variable | Description |
+|---|---|
+| `MONGODB_URI` | MongoDB Atlas connection string |
+| `JWT_SECRET` | Long random secret for signing JWTs |
+| `OPENAI_API_KEY` | OpenAI (or compatible) API key |
+| `GOOGLE_API_KEY` | Google Gemini API key (used if no `OPENAI_API_KEY`) |
+| `OPENAI_BASE_URL` | Base URL for OpenAI-compatible endpoints |
+| `OPENAI_MODEL` | Model name (default: `gpt-4o-mini`) |
+
+**For Gemini via Google's native API:**
 
 ```env
-GOOGLE_API_KEY=your_new_google_key
+GOOGLE_API_KEY=your_google_key
+# Leave OPENAI_API_KEY blank — the backend auto-selects native Gemini
+```
+
+**For Gemini via OpenAI-compatible endpoint:**
+
+```env
+OPENAI_API_KEY=your_google_key
 OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
 OPENAI_MODEL=gemini-2.0-flash
 ```
 
-Create a strong `JWT_SECRET`; authentication and private review history require `MONGODB_URI`.
-
-3. Configure client environment if needed:
+### 4. Configure client environment (if needed)
 
 ```bash
 cp client/.env.example client/.env
@@ -52,44 +95,101 @@ PowerShell:
 Copy-Item client/.env.example client/.env
 ```
 
-4. Run both apps:
+---
+
+## Running in Development
+
+### Backend (Python/Flask)
 
 ```bash
-npm run dev
+cd server
+python run.py
 ```
 
-Client: `http://localhost:5173`
+Server runs at: `http://localhost:5000`
 
-Server: `http://localhost:5000`
+### Frontend (React/Vite)
+
+In a separate terminal:
+
+```bash
+npm run dev --prefix client
+```
+
+Client runs at: `http://localhost:5173`
+
+---
 
 ## Production
 
-Build the React app and run Express:
+### Build React client and run Flask server
 
 ```bash
 npm run build
-NODE_ENV=production npm run start
+$env:NODE_ENV="production"
+cd server
+python run.py
 ```
 
-Docker:
+Or with gunicorn (recommended for production):
+
+```bash
+npm run build
+cd server
+$env:NODE_ENV="production"
+gunicorn --bind 0.0.0.0:5000 --workers 2 --timeout 130 app:app
+```
+
+### Docker
 
 ```bash
 docker build -t ai-code-reviewer .
 docker run -p 5000:5000 --env-file server/.env ai-code-reviewer
 ```
 
-## API
+The Docker image builds the React client and runs Flask through Gunicorn. The frontend is served from the same origin, so no separate public API URL is required.
 
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `GET /api/auth/me`
-- `POST /api/review-code`
-- `POST /api/upload-code`
-- `GET /api/history`
-- `GET /api/history/:id`
-- `GET /api/health`
+## Testing
 
-`GET /api/health` also returns setup readiness flags for database, AI, and JWT configuration.
+```powershell
+& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" -m unittest discover -s tests -v
+npm run build
+npm audit --omit=dev --prefix client
+```
+
+## Deployment
+
+The root `render.yaml` configures one Docker Web Service on the `main` branch, with `/api/health` as its deployment health check. The image serves the React build and Flask API from the same origin. It uses no Render disk: application data is stored in MongoDB, not on the container filesystem.
+
+1. Connect the GitHub repository to Render and create a Blueprint from `render.yaml`.
+2. Set `MONGODB_URI` to a reachable MongoDB Atlas database URI. Configure Atlas network access for the Render service.
+3. Set at least one of `OPENAI_API_KEY` or `GOOGLE_API_KEY`. These values and `MONGODB_URI` are entered in Render's environment settings and must not be committed.
+4. `JWT_SECRET` is generated by Render. `NODE_ENV` is set to `production`; the service binds to Render's `PORT`.
+5. To enable password-reset email delivery, also configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM`.
+6. Deploy, then verify `/api/health`, `/dashboard`, authentication, and a real AI review on the public URL.
+
+Production startup fails if MongoDB or required signing/AI configuration is missing, and `/api/health` reports unhealthy production dependencies with HTTP 503. Local development retains its in-memory fallback. No Render URL is claimed until the service is deployed and verified.
+
+---
+
+## API Reference
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `GET` | `/api/health` | None | Service health and readiness flags |
+| `POST` | `/api/auth/register` | None | Create a new account |
+| `POST` | `/api/auth/login` | None | Sign in, receive JWT |
+| `POST` | `/api/auth/demo` | None | Guest demo sign-in |
+| `POST` | `/api/auth/forgot` | None | Request password reset email |
+| `POST` | `/api/auth/reset` | None | Reset password with token |
+| `GET` | `/api/auth/verify-email` | None | Verify email with token |
+| `GET` | `/api/auth/me` | Bearer JWT | Get current user |
+| `POST` | `/api/review-code` | Optional JWT | Submit code for AI review |
+| `POST` | `/api/upload-code` | Optional JWT | Upload a source file |
+| `GET` | `/api/history` | Bearer JWT | Get review history |
+| `GET` | `/api/history/:id` | Bearer JWT | Get a single review |
+| `PATCH` | `/api/history/:id` | Bearer JWT | Update title / favorite |
+| `DELETE` | `/api/history/:id` | Bearer JWT | Delete a review |
 
 Protected endpoints require:
 
@@ -97,11 +197,48 @@ Protected endpoints require:
 Authorization: Bearer <jwt>
 ```
 
+---
+
 ## What Is Real
 
-- Reviews call a configured OpenAI-compatible LLM; invalid/missing AI responses return errors instead of mock feedback.
-- Uploaded files are parsed on the backend with size validation and language inference.
-- Auth uses MongoDB-backed users, bcrypt password hashes, and JWT sessions.
+- Reviews call a configured OpenAI-compatible LLM or native Gemini API; invalid/missing AI responses return errors instead of mock feedback.
+- Uploaded files are parsed on the backend with size validation (1 MB max) and language inference.
+- Auth uses MongoDB-backed users, bcrypt password hashes (12 rounds), and JWT sessions (7-day expiry).
 - Review history is persisted per user in MongoDB.
-- Static analysis rules run before the LLM and are merged into the final review.
-- In production, Express can serve the built React app from `client/dist`.
+- Static analysis rules (regex + Python AST) run before the LLM and are merged into the final review.
+- In-memory fallback is available in development when `MONGODB_URI` is not set; production startup requires the database and its connection.
+- In production, Flask serves the built React app from `client/dist`.
+
+---
+
+## Project Structure
+
+```
+.
+├── client/                 # React frontend (unchanged)
+│   ├── src/
+│   └── ...
+└── server/                 # Python Flask backend
+    ├── run.py              # Entry point (python run.py)
+    ├── app.py              # Flask app factory
+    ├── requirements.txt    # Python dependencies
+    ├── .env                # Environment variables
+    ├── config/
+    │   ├── db.py           # PyMongo connection
+    │   └── runtime_status.py
+    ├── middleware/
+    │   └── auth.py         # JWT auth decorators
+    ├── models/
+    │   ├── user.py         # User document helpers
+    │   └── review.py       # Review document helpers
+    ├── routes/
+    │   ├── auth_routes.py  # /api/auth/* endpoints
+    │   └── review_routes.py # /api/* endpoints
+    ├── services/
+    │   ├── ai_review_service.py
+    │   ├── email_service.py
+    │   ├── file_parser_service.py
+    │   └── static_analysis_service.py
+    └── utils/
+        └── helpers.py      # sanitize_user, sign_token, normalize_array
+```
